@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<title>ตารางเปรียบเทียบวันว่าง</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'Segoe UI', system-ui, sans-serif; background: #f1f5f9; padding: 24px; color: #1e293b; }
+.app { max-width: 960px; margin: 0 auto; }
+h1 { font-size: 1.4rem; font-weight: 700; color: #1d4ed8; margin-bottom: 20px; }
+.card { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 18px 20px; margin-bottom: 14px; }
+.label { font-size: 0.78rem; font-weight: 600; color: #64748b; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 12px; }
+.row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+input[type=date], input[type=text] { border: 1px solid #cbd5e1; border-radius: 7px; padding: 7px 11px; font-size: .875rem; outline: none; }
+input:focus { border-color: #2563eb; }
+input[type=text] { width: 210px; }
+button { border: none; border-radius: 7px; padding: 7px 15px; font-size: .875rem; font-weight: 600; cursor: pointer; }
+.btn-blue { background: #2563eb; color: #fff; }
+.btn-blue:hover { background: #1d4ed8; }
+.btn-green { background: #16a34a; color: #fff; }
+.btn-outline { background: #fff; border: 1px solid #cbd5e1; color: #374151; }
+.btn-outline:hover { background: #f8fafc; }
+.chips { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 12px; }
+.chip { display:flex; align-items:center; gap:5px; background:#eff6ff; border:1px solid #bfdbfe; border-radius:20px; padding:4px 11px; font-size:.85rem; color:#1d4ed8; }
+.chip span { cursor:pointer; color:#93c5fd; font-size:1.1rem; line-height:1; }
+.hint { font-size:.75rem; color:#94a3b8; margin-top:8px; }
+.overflow { overflow-x: auto; }
+table { border-collapse: collapse; font-size: .8rem; }
+th, td { border: 1px solid #e2e8f0; padding: 7px 10px; text-align: center; white-space: nowrap; }
+th { background: #f8fafc; font-weight: 600; color: #64748b; font-size: .72rem; }
+.name-col { text-align: left !important; font-weight: 600; min-width: 110px; background: #fff !important; }
+.wknd { background: #f8fafc !important; color: #94a3b8 !important; }
+.cell { cursor: pointer; user-select: none; font-weight: 600; }
+.cell.on  { background: #dcfce7; color: #15803d; }
+.cell.off { background: #f8fafc; color: #cbd5e1; }
+.cell:hover { opacity: .75; }
+/* summary */
+.s-all  { background: #dcfce7 !important; color: #15803d !important; font-weight: 700; }
+.s-some { background: #fef9c3 !important; color: #92400e !important; }
+.s-none { background: #fee2e2 !important; color: #991b1b !important; }
+.legend { display:flex; gap:14px; font-size:.75rem; color:#64748b; margin-top:10px; align-items:center; flex-wrap:wrap; }
+.dot { width:11px; height:11px; border-radius:3px; display:inline-block; margin-right:4px; vertical-align:middle; }
+.export-row { display:flex; gap:10px; margin-top:14px; flex-wrap:wrap; }
+#step3 { display: none; }
+#result { display: none; }
+.result-title { font-weight: 700; font-size: 1rem; margin-bottom: 12px; color: #1e293b; }
+
+.preset-item { display:flex; justify-content:space-between; align-items:center; padding:8px 10px; border:1px solid #e2e8f0; border-radius:7px; margin-bottom:6px; background:#fafafa; gap:10px; }
+.preset-info { display:flex; flex-direction:column; gap:2px; min-width:0; }
+.preset-info strong { font-size:.875rem; color:#1e293b; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.preset-meta { font-size:.72rem; color:#94a3b8; }
+.preset-actions { display:flex; gap:6px; flex-shrink:0; }
+#presetList { margin-top:10px; }
+.btn-danger { background:#fff; border:1px solid #fca5a5; color:#ef4444; }
+.btn-danger:hover { background:#fef2f2; }
+.preset-saved-msg { font-size:.78rem; color:#16a34a; margin-top:6px; display:none; }
+
+@media print {
+  body { background: #fff; padding: 0; }
+  .no-print { display: none !important; }
+  .card { border: none; padding: 0; margin: 0; box-shadow: none; }
+  .overflow { overflow: visible; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <h1>📅 ตารางเปรียบเทียบวันว่าง</h1>
+
+  <!-- ⓪ หัวข้อ & Preset -->
+  <div class="card no-print">
+    <div class="label">⓪ หัวข้อโครงการ</div>
+    <div class="row">
+      <input type="text" id="topicIn" placeholder="เช่น โครงการ AI Champion" style="width:280px" onkeydown="if(event.key==='Enter')savePreset()">
+      <button class="btn-blue" onclick="savePreset()">💾 บันทึก Preset</button>
+    </div>
+    <p class="preset-saved-msg" id="savedMsg">✓ บันทึก Preset เรียบร้อยแล้ว</p>
+    <div id="presetList"></div>
+  </div>
+
+  <!-- ① ช่วงวันที่ -->
+  <div class="card no-print">
+    <div class="label">① ช่วงวันที่ที่ต้องการหา Slot</div>
+    <div class="row">
+      <div><small style="color:#64748b">วันเริ่มต้น</small><br><input type="date" id="d1"></div>
+      <div><small style="color:#64748b">วันสิ้นสุด</small><br><input type="date" id="d2"></div>
+    </div>
+  </div>
+
+  <!-- ② รายชื่อ -->
+  <div class="card no-print">
+    <div class="label">② เพิ่มรายชื่อผู้เกี่ยวข้อง</div>
+    <div class="row">
+      <input type="text" id="nameIn" placeholder="เช่น CEO, วิทยากร ก." onkeydown="if(event.key==='Enter')add()">
+      <button class="btn-blue" onclick="add()">+ เพิ่ม</button>
+    </div>
+    <div class="chips" id="chips"></div>
+    <p class="hint">กด Enter เพื่อเพิ่ม — คลิก × เพื่อลบ</p>
+  </div>
+
+  <!-- ③ ระบุวันว่าง -->
+  <div class="card no-print" id="step3">
+    <div class="label">③ คลิกเซลล์เพื่อระบุวันว่าง</div>
+    <div class="overflow"><table id="grid"></table></div>
+    <div class="legend">
+      <span><span class="dot" style="background:#dcfce7;border:1px solid #86efac"></span>ว่าง</span>
+      <span><span class="dot" style="background:#f8fafc;border:1px solid #e2e8f0"></span>ไม่ว่าง / ยังไม่ระบุ</span>
+    </div>
+    <div class="export-row">
+      <button class="btn-green" onclick="showResult()">✓ ดูสรุปและ Export</button>
+    </div>
+  </div>
+
+  <!-- ④ ผลสรุป (exportable) -->
+  <div class="card" id="result">
+    <div class="result-title" id="rtitle"></div>
+    <div class="overflow"><table id="rtable"></table></div>
+    <div class="legend">
+      <span><span class="dot" style="background:#dcfce7"></span>ทุกคนว่าง</span>
+      <span><span class="dot" style="background:#fef9c3"></span>บางคนว่าง</span>
+      <span><span class="dot" style="background:#fee2e2"></span>ไม่มีใครว่าง</span>
+    </div>
+    <div class="export-row no-print">
+      <button class="btn-blue" onclick="exportImg()">🖼 บันทึกเป็นรูป (.png)</button>
+      <button class="btn-outline" onclick="window.print()">🖨 Print / บันทึก PDF</button>
+      <button class="btn-outline" onclick="back()">← แก้ไข</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script>
+const DAY_TH = ['อา','จ','อ','พ','พฤ','ศ','ส'];
+const MON_TH = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+
+let people = [];
+let avail  = {}; // { name: { 'YYYY-MM-DD': bool } }
+
+function localDate(str) {
+  const [y,m,d] = str.split('-').map(Number);
+  return new Date(y, m-1, d);
+}
+function fmt(d) {
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+function getDates() {
+  const s = document.getElementById('d1').value;
+  const e = document.getElementById('d2').value;
+  if (!s || !e) return [];
+  const dates = [], cur = localDate(s), end = localDate(e);
+  while (cur <= end) { dates.push(new Date(cur)); cur.setDate(cur.getDate()+1); }
+  return dates;
+}
+
+function add() {
+  const el = document.getElementById('nameIn');
+  const name = el.value.trim();
+  if (!name || people.includes(name)) { el.focus(); return; }
+  people.push(name);
+  avail[name] = {};
+  el.value = '';
+  el.focus();
+  render();
+}
+function remove(name) {
+  people = people.filter(p => p !== name);
+  delete avail[name];
+  render();
+}
+function toggle(cell) {
+  const name = cell.dataset.p;
+  const key  = cell.dataset.k;
+  avail[name][key] = !avail[name][key];
+  cell.className = `cell ${avail[name][key] ? 'on' : 'off'}`;
+  cell.textContent = avail[name][key] ? '✓' : '–';
+}
+
+function render() {
+  // chips
+  document.getElementById('chips').innerHTML = people.map(p =>
+    `<div class="chip">${p} <span data-p="${p.replace(/"/g,'&quot;')}" onclick="remove(this.dataset.p)">×</span></div>`
+  ).join('');
+
+  const dates = getDates();
+  const show = people.length > 0 && dates.length > 0;
+  document.getElementById('step3').style.display = show ? 'block' : 'none';
+  if (!show) return;
+
+  // build input grid
+  let h = '<thead><tr><th class="name-col">ชื่อ</th>';
+  dates.forEach(d => {
+    const wk = d.getDay() === 0 || d.getDay() === 6;
+    h += `<th class="${wk?'wknd':''}">${DAY_TH[d.getDay()]}<br><b style="color:#1e293b">${d.getDate()} ${MON_TH[d.getMonth()]}</b></th>`;
+  });
+  h += '</tr></thead><tbody>';
+  people.forEach(p => {
+    h += `<tr><td class="name-col">${p}</td>`;
+    dates.forEach(d => {
+      const k = fmt(d);
+      const on = avail[p][k] || false;
+      h += `<td class="cell ${on?'on':'off'}" data-p="${p.replace(/"/g,'&quot;')}" data-k="${k}" onclick="toggle(this)">${on?'✓':'–'}</td>`;
+    });
+    h += '</tr>';
+  });
+  h += '</tbody>';
+  document.getElementById('grid').innerHTML = h;
+  fitTable(document.getElementById('grid'));
+}
+
+function showResult() {
+  const dates = getDates();
+  const n = people.length;
+  if (!n || !dates.length) return;
+
+  // header
+  const s = localDate(document.getElementById('d1').value);
+  const e = localDate(document.getElementById('d2').value);
+  const topic = document.getElementById('topicIn').value.trim();
+  const dateStr = `${s.getDate()} ${MON_TH[s.getMonth()]} – ${e.getDate()} ${MON_TH[e.getMonth()]} ${e.getFullYear()+543}`;
+  document.getElementById('rtitle').textContent = topic
+    ? `${topic}  ·  ตารางวันว่าง ${dateStr}`
+    : `ตารางวันว่าง  ${dateStr}`;
+
+  let h = '<thead><tr><th class="name-col">ชื่อ</th>';
+  dates.forEach(d => {
+    const wk = d.getDay() === 0 || d.getDay() === 6;
+    h += `<th class="${wk?'wknd':''}">${DAY_TH[d.getDay()]}<br><b style="color:#1e293b">${d.getDate()} ${MON_TH[d.getMonth()]}</b></th>`;
+  });
+  h += '</tr></thead><tbody>';
+
+  people.forEach(p => {
+    h += `<tr><td class="name-col">${p}</td>`;
+    dates.forEach(d => {
+      const on = avail[p][fmt(d)] || false;
+      h += `<td style="${on?'background:#dcfce7;color:#15803d;font-weight:700':'color:#cbd5e1'}">${on?'✓':'–'}</td>`;
+    });
+    h += '</tr>';
+  });
+
+  // summary
+  h += '<tr><td class="name-col" style="background:#f1f5f9;font-weight:700">สรุป</td>';
+  dates.forEach(d => {
+    const cnt = people.filter(p => avail[p][fmt(d)]).length;
+    let cls, lbl;
+    if (cnt === n)   { cls='s-all';  lbl='ว่างทุกคน'; }
+    else if (cnt>0)  { cls='s-some'; lbl=`${cnt}/${n} คน`; }
+    else             { cls='s-none'; lbl='–'; }
+    h += `<td class="${cls}" style="font-size:.72rem">${lbl}</td>`;
+  });
+  h += '</tr></tbody>';
+
+  document.getElementById('rtable').innerHTML = h;
+  document.getElementById('result').style.display = 'block';
+  document.getElementById('step3').style.display = 'none';
+  fitTable(document.getElementById('rtable'));
+  document.getElementById('result').scrollIntoView({ behavior:'smooth' });
+}
+
+function back() {
+  document.getElementById('result').style.display = 'none';
+  document.getElementById('step3').style.display = 'block';
+}
+
+async function exportImg() {
+  const el      = document.getElementById('result');
+  const rtable  = document.getElementById('rtable');
+  const btns    = el.querySelector('.export-row');
+  const overflow = el.querySelector('.overflow');
+  const app     = document.querySelector('.app');
+
+  // Expand all constraints so html2canvas captures the full table
+  btns.style.display      = 'none';
+  const prevZoom          = rtable.style.zoom;
+  const prevAppMax        = app.style.maxWidth;
+  const prevOverflow      = overflow.style.overflow;
+  rtable.style.zoom       = '';
+  app.style.maxWidth      = 'none';
+  overflow.style.overflow = 'visible';
+
+  const canvas = await html2canvas(el, { scale:2, backgroundColor:'#ffffff', useCORS:true });
+
+  // Restore
+  btns.style.display      = '';
+  rtable.style.zoom       = prevZoom;
+  app.style.maxWidth      = prevAppMax;
+  overflow.style.overflow = prevOverflow;
+
+  const a = document.createElement('a');
+  a.download = 'ตารางวันว่าง.png';
+  a.href = canvas.toDataURL('image/png');
+  a.click();
+}
+
+// ── Auto-fit table width with CSS zoom ────────────────────────────
+function fitTable(tableEl) {
+  tableEl.style.zoom = '';
+  const available = tableEl.parentElement.clientWidth;
+  if (tableEl.offsetWidth <= available) return;
+  tableEl.style.zoom = Math.max(0.45, available / tableEl.offsetWidth);
+}
+
+// ── Preset management (localStorage) ──────────────────────────────
+const PRESET_KEY = 'avail_presets_v1';
+
+function getPresets() {
+  try { return JSON.parse(localStorage.getItem(PRESET_KEY)) || []; }
+  catch { return []; }
+}
+function setPresets(list) { localStorage.setItem(PRESET_KEY, JSON.stringify(list)); }
+
+function savePreset() {
+  const topic = document.getElementById('topicIn').value.trim();
+  if (!topic) { document.getElementById('topicIn').focus(); return; }
+  const d1 = document.getElementById('d1').value;
+  const d2 = document.getElementById('d2').value;
+  const list = getPresets();
+  const idx = list.findIndex(p => p.topic === topic);
+  const preset = { id: idx >= 0 ? list[idx].id : Date.now(), topic, d1, d2,
+                   people: [...people], avail: JSON.parse(JSON.stringify(avail)) };
+  if (idx >= 0) list[idx] = preset; else list.push(preset);
+  setPresets(list);
+  renderPresets();
+  const msg = document.getElementById('savedMsg');
+  msg.style.display = 'block';
+  setTimeout(() => { msg.style.display = 'none'; }, 2500);
+}
+
+function loadPreset(id) {
+  const preset = getPresets().find(p => p.id === id);
+  if (!preset) return;
+  document.getElementById('topicIn').value = preset.topic;
+  document.getElementById('d1').value = preset.d1;
+  document.getElementById('d2').value = preset.d2;
+  people = [...preset.people];
+  avail = JSON.parse(JSON.stringify(preset.avail));
+  render();
+  document.getElementById('step3').scrollIntoView({ behavior: 'smooth' });
+}
+
+function deletePreset(id) {
+  setPresets(getPresets().filter(p => p.id !== id));
+  renderPresets();
+}
+
+function renderPresets() {
+  const list = getPresets();
+  const el = document.getElementById('presetList');
+  if (!list.length) { el.innerHTML = ''; return; }
+  el.innerHTML = '<div class="label" style="margin-top:14px;margin-bottom:8px">Preset ที่บันทึกไว้</div>'
+    + list.map(p => {
+        const parts = [];
+        if (p.d1 && p.d2) parts.push(`${p.d1} – ${p.d2}`);
+        if (p.people.length) parts.push(`${p.people.length} คน`);
+        return `<div class="preset-item">
+          <div class="preset-info">
+            <strong>${p.topic}</strong>
+            ${parts.length ? `<span class="preset-meta">${parts.join(' · ')}</span>` : ''}
+          </div>
+          <div class="preset-actions">
+            <button class="btn-outline" onclick="loadPreset(${p.id})">โหลด</button>
+            <button class="btn-danger" onclick="deletePreset(${p.id})">ลบ</button>
+          </div>
+        </div>`;
+      }).join('');
+}
+
+// default: today → today+13
+const t = new Date();
+const t2 = new Date(t); t2.setDate(t.getDate()+13);
+document.getElementById('d1').value = fmt(t);
+document.getElementById('d2').value = fmt(t2);
+document.getElementById('d1').addEventListener('change', render);
+document.getElementById('d2').addEventListener('change', render);
+renderPresets();
+</script>
+</body>
+</html>
